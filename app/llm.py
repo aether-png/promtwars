@@ -142,6 +142,12 @@ def _post_chat_completion(
             if attempt == 0:
                 time.sleep(RETRY_DELAY_SECONDS)
                 continue
+        elif 400 <= response.status_code < 500:
+            raise httpx.HTTPStatusError(
+                f"HTTP {response.status_code}: {response.text[:500]}",
+                request=response.request,
+                response=response,
+            )
         response.raise_for_status()
         data = response.json()
         return data["choices"][0]["message"]["content"]

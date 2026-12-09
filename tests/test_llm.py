@@ -239,3 +239,36 @@ def test_fallback_invalid_json_raises_clear_error(
 
     with pytest.raises(RuntimeError, match="All LLM providers failed"):
         llm.call_llm_json("bad json prompt", _Reply)
+
+
+def test_4xx_includes_first_500_chars_of_body(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _set_env(monkeypatch, with_fallback=False)
+    monkeypatch.setattr(llm, "CACHE_DIR", tmp_path)
+
+    long_body = ("ERR_" * 150)[:600]
+    req = httpx.Request("POST", "https://primary.test/v1/chat/completions")
+    resp_400 = httpx.Response(400, text=long_body, request=req)
+
+    class FakeClient:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        def __enter__(self) -> "FakeClient":
+            return self
+
+        def __exit__(self, *_args: Any) -> None:
+            pass
+
+        def post(self, *_args: Any, **_kwargs: Any) -> httpx.Response:
+            return resp_400
+
+    monkeypatch.setattr(llm.httpx, "Client", FakeClient)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        llm.call_llm_json("400 prompt", _Reply)
+
+    msg = str(exc_info.value)
+    assert long_body[:500] in msg
+    assert long_body[:501] not in msg
