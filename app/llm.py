@@ -13,6 +13,8 @@ T = TypeVar("T", bound=BaseModel)
 
 CACHE_DIR = Path(os.getenv("LLM_CACHE_DIR", ".llm_cache"))
 RETRY_DELAY_SECONDS = 1.0
+BACKOFF_429_SECONDS = (5.0, 10.0, 20.0)
+MAX_RETRY_AFTER_SECONDS = 60.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 
 
@@ -38,7 +40,7 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
-def _load_providers() -> list[ProviderConfig]:
+def _load_providers(model_override: str | None = None) -> list[ProviderConfig]:
     """Load primary and fallback provider configs from environment variables."""
     _load_dotenv()
     specs = [
@@ -49,7 +51,11 @@ def _load_providers() -> list[ProviderConfig]:
     for name, url_var, key_var, model_var in specs:
         api_key = os.getenv(key_var, "").strip()
         base_url = os.getenv(url_var, "").strip()
-        model = os.getenv(model_var, "").strip()
+        model = (
+            model_override.strip()
+            if name == "primary" and model_override
+            else os.getenv(model_var, "").strip()
+        )
         if not api_key or not base_url or not model:
             continue
         providers.append(
@@ -99,10 +105,22 @@ def _strip_code_fences(text: str) -> str:
     return stripped
 
 
+def _get_429_delay(response: httpx.Response, attempt: int) -> float:
+    """Return sleep duration from Retry-After header (capped at 60s) or 5/10/20s backoff."""
+    retry_after = response.headers.get("retry-after")
+    if retry_after is not None:
+        try:
+            return min(max(0.0, float(retry_after)), MAX_RETRY_AFTER_SECONDS)
+        except ValueError:
+            pass
+    idx = min(attempt, len(BACKOFF_429_SECONDS) - 1)
+    return BACKOFF_429_SECONDS[idx]
+
+
 def _post_chat_completion(
     client: httpx.Client, provider: ProviderConfig, prompt: str
 ) -> str:
-    """Call OpenAI-compatible /chat/completions with one retry on 429 or 5xx."""
+    """Call OpenAI-compatible /chat/completions with retry on 429 or 5xx."""
     url = f"{provider.base_url}/chat/completions"
     headers = {
         "Authorization": f"Bearer {provider.api_key}",
@@ -116,7 +134,11 @@ def _post_chat_completion(
 
     for attempt in range(2):
         response = client.post(url, headers=headers, json=body)
-        if response.status_code == 429 or 500 <= response.status_code < 600:
+        if response.status_code == 429:
+            if attempt == 0:
+                time.sleep(_get_429_delay(response, attempt))
+                continue
+        elif 500 <= response.status_code < 600:
             if attempt == 0:
                 time.sleep(RETRY_DELAY_SECONDS)
                 continue
@@ -127,9 +149,11 @@ def _post_chat_completion(
     raise RuntimeError(f"Provider {provider.name} failed after retry")
 
 
-def call_llm_json(prompt: str, schema_model: type[T]) -> T:
+def call_llm_json(
+    prompt: str, schema_model: type[T], model: str | None = None
+) -> T:
     """Call an LLM provider, validate JSON with Pydantic, retry once on invalid JSON, and fallback."""
-    providers = _load_providers()
+    providers = _load_providers(model_override=model)
     if not providers:
         raise RuntimeError("No LLM provider configured with API key, base URL, and model.")
 
