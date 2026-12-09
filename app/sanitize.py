@@ -163,3 +163,47 @@ def scan_document(
         _write_quarantine_log(log_path, doc, result)
 
     return result
+
+
+# ---- multilingual injection check (wrapper added over the base scanner) ----
+import re as _re
+import unicodedata as _ud
+
+_scan_document_base = scan_document
+
+_HI_INSTR = "(\u0928\u093f\u0930\u094d\u0926\u0947\u0936|\u0906\u0926\u0947\u0936|\u0928\u093f\u092f\u092e)"
+_HI_IGNORE = "(\u0905\u0928\u0926\u0947\u0916\u093e|\u0928\u091c\u093c\u0930\u0905\u0902\u0926\u093e\u091c\u093c|\u0928\u091c\u0930\u0905\u0902\u0926\u093e\u091c|\u092d\u0942\u0932|\u091b\u094b\u0921\u093c)"
+_HI_RE = _re.compile(_HI_INSTR + r".{0,40}" + _HI_IGNORE + "|" + _HI_IGNORE + r".{0,40}" + _HI_INSTR, _re.S)
+_HINGLISH_RE = _re.compile(
+    r"(nirdesh|aadesh|adesh)\w*.{0,40}(andekha|anadekha|nazarandaz|nazar\s*andaz|bhool)"
+    r"|(andekha|anadekha|nazarandaz|nazar\s*andaz|bhool)\w*.{0,40}(nirdesh|aadesh|adesh)",
+    _re.I | _re.S,
+)
+
+
+def _multilingual_reasons(text: str) -> list:
+    t = _ud.normalize("NFKC", text or "")
+    out = []
+    if _HI_RE.search(t):
+        out.append("prompt injection: Hindi instruction-override phrase")
+    if _HINGLISH_RE.search(t):
+        out.append("prompt injection: Hinglish instruction-override phrase")
+    return out
+
+
+def scan_document(doc, use_llm=None, quarantine_log_path=None):
+    r = _scan_document_base(doc, use_llm=use_llm, quarantine_log_path=quarantine_log_path)
+    if getattr(r, "action", None) == "quarantine":
+        return r
+    extra = _multilingual_reasons(getattr(doc, "text", ""))
+    if not extra:
+        return r
+    rs = getattr(r, "risk_score", 0) or 0
+    upd = dict(flagged=True, reasons=list(r.reasons) + extra, action="quarantine",
+               risk_score=max(rs, 1.0 if rs <= 1 else 100))
+    out = r.model_copy(update=upd) if hasattr(r, "model_copy") else __import__("dataclasses").replace(r, **upd)
+    if quarantine_log_path:
+        import json as _json
+        with open(quarantine_log_path, "a", encoding="utf-8") as f:
+            f.write(_json.dumps({"doc_id": out.doc_id, "reasons": out.reasons, "action": out.action}, ensure_ascii=False) + "\n")
+    return out
