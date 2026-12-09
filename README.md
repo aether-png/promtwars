@@ -1,24 +1,28 @@
 # PromptWaves AI Research Desk
 
-## Overview
-Project skeleton for the PromptWaves AI research desk on a frozen anonymised Indian market dataset. Built with Python 3.11 and FastAPI.
+## Vertical
+AI research desk for a frozen anonymised Indian market dataset (~50 NSE companies, codes like `Company A17`), built for a **first-time Indian retail investor** persona.
 
-## How to run
+## Approach and logic
+Pipeline: `ingest -> sanitise -> research -> debate (bull, bear, risk, judge) -> forecast -> citation check -> portfolio (position, sector, drawdown caps) -> explainer`.
+
+Uses a hybrid **ML + LLM** approach: deterministic code handles data ingestion, prompt-injection/rumour sanitisation, base-rate probability shrinkage, citation verification (`{doc_id, quote}`), and portfolio risk caps, while structured JSON-validated LLM calls handle research synthesis, multi-perspective debate, and plain-language explanations.
+
+## How it works
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env       # Fill in API keys and model names
+pytest
 uvicorn app.main:app --reload
 ```
 
-Run tests:
-```bash
-pytest
-```
-
-## Architecture
-Placeholder — pipeline stages (`ingest -> sanitise -> research -> debate -> forecast -> citation check -> portfolio -> plain-language explainer`) will be implemented here.
+## Assumptions
+- **Dataset format not yet seen:** Data loading will live in a single adapter module once the frozen dataset schema is provided.
+- **Paper trading only:** Educational research tool, not investment advice; no live order execution.
+- **Probabilities shrunk toward the base rate:** Forecasts avoid extreme values and stay calibrated.
+- **Deterministic citation check:** Every claim requires `{doc_id, quote}` verified in Python code against the source document text; unverified claims are dropped with no LLM in the loop.
 
 ## AI tools used
 - Coding assistant: Antigravity (Gemini Hydrogen)
