@@ -63,6 +63,9 @@ def _fetch_raw(ticker: str) -> dict[str, Any]:
 
 def _load_or_fetch(ticker: str) -> dict[str, Any]:
     snap_path = _snapshot_path(ticker)
+    import os as _os
+    if _os.environ.get("SNAPSHOT_ONLY") == "1" and snap_path.is_file():
+        return json.loads(snap_path.read_text(encoding="utf-8"))
     try:
         raw = _fetch_raw(ticker)
         if raw and raw.get("prices"):

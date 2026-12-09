@@ -1,0 +1,27 @@
+﻿services:
+  - type: web
+    name: signal-in-the-noise
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: SNAPSHOT_ONLY
+        value: "1"
+      - key: PRIMARY_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: PRIMARY_MODEL
+        value: openai/gpt-oss-120b
+      - key: EXTRACT_MODEL
+        value: openai/gpt-oss-20b
+      - key: FALLBACK_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: FALLBACK_MODEL
+        value: qwen/qwen3.8-27b
+      - key: PRIMARY_API_KEY
+        sync: false
+      - key: FALLBACK_API_KEY
+        sync: false
