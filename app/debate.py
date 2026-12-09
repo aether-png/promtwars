@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -13,6 +14,7 @@ from app.schemas import Claim, Document, ForecastWaterfall, PriceStats, Waterfal
 MAX_NEWS_CLAIMS = 6
 MAX_SIDE_ARGUMENTS = 3
 ROLLING_WINDOW_DAYS = 20
+STALE_AGE_DAYS = 90
 
 
 class Argument(BaseModel):
@@ -51,17 +53,42 @@ def prepare_claims(
             news_count += 1
 
         seen_quotes.add(quote_key)
+        doc_date = doc.date if doc is not None else ""
+        if is_datasheet:
+            age_days = 0
+        else:
+            try:
+                age_days = max(0, (date.today() - date.fromisoformat(doc_date[:10])).days)
+            except ValueError:
+                age_days = 0
+
         prepared.append(
             {
                 "i": len(prepared),
                 "text": claim.text,
                 "doc_id": claim.doc_id,
-                "date": doc.date if doc is not None else "",
+                "date": doc_date,
+                "age_days": age_days,
                 "quote": claim.quote,
             }
         )
 
     return prepared
+
+
+def _claims_for_prompt(prepared: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return prompt-ready claim dicts annotated with age and STALE when age_days > 90."""
+    annotated: list[dict[str, Any]] = []
+    for item in prepared:
+        age = int(item.get("age_days", 0))
+        age_tag = f"age {age} days, STALE" if age > STALE_AGE_DAYS else f"age {age} days"
+        annotated.append(
+            {
+                **item,
+                "text": f"{item['text']} [{age_tag}]",
+            }
+        )
+    return annotated
 
 
 def run_side(
@@ -74,7 +101,7 @@ def run_side(
         "Risk": "List what could go wrong and what the data cannot tell us (including stale news dates).",
     }[role]
 
-    claims_json = json.dumps(prepared)
+    claims_json = json.dumps(_claims_for_prompt(prepared))
     prompt = (
         f"You are the {role} analyst. {role_instructions} "
         f"Provide at most {MAX_SIDE_ARGUMENTS} arguments in plain language. "
@@ -108,7 +135,7 @@ def run_judge(
     """Run the Judge to weigh Bull, Bear, and Risk arguments, clamping adjustment_pts to [-10, 10]."""
     payload = json.dumps(
         {
-            "claims": prepared,
+            "claims": _claims_for_prompt(prepared),
             "bull": [a.model_dump() for a in bull],
             "bear": [a.model_dump() for a in bear],
             "risk": [a.model_dump() for a in risk],
@@ -139,6 +166,7 @@ def build_waterfall(
     closes: list[float],
     bench_closes: list[float],
     judge: JudgeOut,
+    prepared: list[dict[str, Any]] | None = None,
 ) -> ForecastWaterfall:
     """Build a calibrated ForecastWaterfall from rolling 20-day base rate, momentum, and judge adjustment."""
     n = min(len(closes), len(bench_closes))
@@ -185,12 +213,19 @@ def build_waterfall(
 
     deb_pts = round(max(-10.0, min(10.0, judge.adjustment_pts)), 4)
     prob = round(prob + deb_pts / 100.0, 4)
+    if prepared:
+        by_idx = {item["i"]: item["doc_id"] for item in prepared}
+        debate_doc_ids = list(
+            dict.fromkeys(by_idx[cid] for cid in judge.claim_ids if cid in by_idx)
+        )
+    else:
+        debate_doc_ids = []
     step_debate = WaterfallStep(
         label="Debate adjustment",
         delta_pts=deb_pts,
         prob_after=prob,
         reason=judge.reason,
-        doc_ids=[],
+        doc_ids=debate_doc_ids,
     )
 
     final_prob = round(max(0.35, min(0.65, prob)), 4)
@@ -229,7 +264,7 @@ def analyze_debate(ticker: str) -> dict[str, Any]:
     closes = [row[1] for row in joined]
     bench_closes = [row[2] for row in joined]
 
-    waterfall = build_waterfall(ticker, stats, closes, bench_closes, judge)
+    waterfall = build_waterfall(ticker, stats, closes, bench_closes, judge, prepared=prepared)
     return {
         "claims": prepared,
         "bull": bull,

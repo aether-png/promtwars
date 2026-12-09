@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 import pytest
 
 import app.debate as debate
@@ -134,3 +136,62 @@ def test_waterfall_final_prob_bounded_between_035_and_065() -> None:
         JudgeOut(adjustment_pts=-10.0, reason="Strong bear", claim_ids=[0]),
     )
     assert wf_low.final_prob == 0.35
+
+
+def test_age_days_and_stale_prompt_annotation(monkeypatch: pytest.MonkeyPatch) -> None:
+    old_date = (date.today() - timedelta(days=120)).isoformat()
+    docs = {
+        "datasheet:DLF.NS": Document(
+            doc_id="datasheet:DLF.NS",
+            type="datasheet",
+            date=old_date,
+            company_code="DLF.NS",
+            source="Computed",
+            text="Datasheet text.",
+        ),
+        "yf:DLF.NS:news:old": Document(
+            doc_id="yf:DLF.NS:news:old",
+            type="news",
+            date=old_date,
+            company_code="DLF.NS",
+            source="Reuters",
+            text="Old news text.",
+        ),
+    }
+    claims = [
+        Claim(text="ds claim", doc_id="datasheet:DLF.NS", quote="Datasheet text."),
+        Claim(text="old news claim", doc_id="yf:DLF.NS:news:old", quote="Old news text."),
+    ]
+
+    prepared = prepare_claims(claims, docs)
+    assert prepared[0]["age_days"] == 0
+    assert prepared[1]["age_days"] == 120
+
+    captured_prompts: list[str] = []
+
+    def fake_llm(prompt: str, _schema: type) -> SideOut:
+        captured_prompts.append(prompt)
+        return SideOut(arguments=[Argument(point="Stale note", claim_ids=[1])])
+
+    monkeypatch.setattr(debate, "call_llm_json", fake_llm)
+    run_side("Risk", prepared)
+
+    assert len(captured_prompts) == 1
+    assert "age 120 days" in captured_prompts[0]
+    assert "STALE" in captured_prompts[0]
+
+
+def test_waterfall_debate_step_doc_ids_match_judge_claim_ids() -> None:
+    prepared = [
+        {"i": 0, "text": "c0", "doc_id": "datasheet:DLF.NS", "date": "2026-01-15", "age_days": 0, "quote": "q0"},
+        {"i": 1, "text": "c1", "doc_id": "yf:DLF.NS:news:1", "date": "2026-01-14", "age_days": 5, "quote": "q1"},
+        {"i": 2, "text": "c2", "doc_id": "yf:DLF.NS:news:1", "date": "2026-01-14", "age_days": 5, "quote": "q2"},
+    ]
+    closes = [100.0 + i for i in range(40)]
+    bench = [100.0] * 40
+    judge = JudgeOut(adjustment_pts=2.0, reason="Solid evidence", claim_ids=[0, 1, 2])
+
+    wf = build_waterfall("DLF.NS", _sample_stats(), closes, bench, judge, prepared=prepared)
+    debate_step = wf.steps[2]
+    assert debate_step.label == "Debate adjustment"
+    assert debate_step.doc_ids == ["datasheet:DLF.NS", "yf:DLF.NS:news:1"]
