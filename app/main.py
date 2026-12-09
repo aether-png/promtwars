@@ -112,3 +112,16 @@ def shocks(ticker: str = "DLF.NS", refresh: bool = False):
 
 if STATIC.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
+
+@app.get("/api/explain/{ticker}")
+def explain_ticker(ticker: str):
+    t = _check(ticker)
+    try:
+        from app.analyze import analyze
+        from app.explain import explain
+        with _LOCK:
+            return jsonable_encoder(explain(analyze(t)))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _fail(e)
