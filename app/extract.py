@@ -5,6 +5,7 @@ import os
 from pydantic import BaseModel
 
 from app.citations import filter_claims
+from app.datasheet import datasheet_claims
 from app.llm import call_llm_json
 from app.schemas import Claim, Document
 
@@ -19,6 +20,9 @@ def extract_with_rejections(
     doc: Document,
 ) -> tuple[list[Claim], list[tuple[Claim, str]]]:
     """Extract factual claims from doc and verify citations, returning (verified, rejected_with_reason)."""
+    if doc.type == "datasheet":
+        return filter_claims(datasheet_claims(doc), {doc.doc_id: doc})
+
     quoted_doc = json.dumps({"doc_id": doc.doc_id, "text": doc.text})
     prompt = (
         "Extract up to 5 factual claims from the document below. "

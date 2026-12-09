@@ -2,7 +2,7 @@ import math
 import statistics
 
 import app.adapter as adapter
-from app.schemas import Document, PriceStats
+from app.schemas import Claim, Document, PriceStats
 
 MIN_JOINED_ROWS = 70
 TRADING_DAYS_1M = 21
@@ -97,3 +97,14 @@ def build_datasheet(ticker: str) -> tuple[PriceStats, Document]:
     )
 
     return stats, doc
+
+
+def datasheet_claims(doc: Document) -> list[Claim]:
+    """Build one Claim per non-empty line of a datasheet Document without an LLM."""
+    claims: list[Claim] = []
+    for raw_line in doc.text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        claims.append(Claim(text=line, doc_id=doc.doc_id, quote=line))
+    return claims

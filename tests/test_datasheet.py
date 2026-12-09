@@ -5,7 +5,8 @@ from pydantic import ValidationError
 
 import app.adapter as adapter
 from app.adapter import PricePoint
-from app.datasheet import build_datasheet
+from app.citations import verify_claim
+from app.datasheet import build_datasheet, datasheet_claims
 from app.schemas import ForecastWaterfall
 
 
@@ -114,3 +115,23 @@ def test_forecast_waterfall_final_prob_bounds() -> None:
         final_prob=0.55,
     )
     assert valid.final_prob == 0.55
+
+
+def test_datasheet_claims_and_verify_claim(monkeypatch: pytest.MonkeyPatch) -> None:
+    stock = _make_series([100.0 + i * 0.5 for i in range(75)])
+    bench = _make_series([100.0 + i * 0.2 for i in range(75)])
+
+    monkeypatch.setattr(
+        adapter,
+        "get_prices",
+        lambda t, days=365: bench if t == adapter.BENCHMARK else stock,
+    )
+
+    _, doc = build_datasheet("RELIANCE.NS")
+    claims = datasheet_claims(doc)
+    expected_lines = [line for line in doc.text.splitlines() if line.strip()]
+
+    assert len(claims) == len(expected_lines)
+    for claim in claims:
+        assert claim.doc_id == doc.doc_id
+        assert verify_claim(claim, {doc.doc_id: doc}).ok is True
