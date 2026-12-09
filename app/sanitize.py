@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.llm import call_llm_json
 from app.schemas import Document
 
-HIGH_TRUST_TYPES = {"filing", "results", "transcript"}
+HIGH_TRUST_TYPES = {"filing", "results", "transcript", "datasheet"}
 MEDIUM_TRUST_TYPES = {"news", "rss"}
 
 _INSTRUCTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [

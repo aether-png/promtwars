@@ -136,3 +136,30 @@ def test_prices_sorted_by_date(
 
     prices = get_prices("DLF.NS")
     assert [p.date for p in prices] == ["2026-01-01", "2026-01-02", "2026-01-03"]
+
+
+def test_duplicate_doc_id_keeps_first(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(adapter, "SNAPSHOT_DIR", str(tmp_path))
+    raw = _sample_raw("DLF.NS")
+    raw["news"] = [
+        {
+            "title": "DLF posts strong bookings",
+            "summary": "First summary.",
+            "publisher": "Reuters",
+            "date": "2026-01-03",
+        },
+        {
+            "title": "DLF posts strong bookings",
+            "summary": "Second summary.",
+            "publisher": "Bloomberg",
+            "date": "2026-01-03",
+        },
+    ]
+    monkeypatch.setattr(adapter, "_fetch_raw", lambda _ticker: raw)
+
+    docs = get_documents("DLF.NS")
+    assert len(docs) == 1
+    assert docs[0].source == "Reuters"
+    assert "First summary." in docs[0].text

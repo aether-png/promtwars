@@ -132,6 +132,7 @@ def get_documents(ticker: str) -> list[Document]:
     """Convert raw news items for ticker into Document objects."""
     raw = _load_or_fetch(ticker)
     docs: list[Document] = []
+    seen_ids: set[str] = set()
     for item in raw.get("news", []):
         if not isinstance(item, dict):
             continue
@@ -139,9 +140,13 @@ def get_documents(ticker: str) -> list[Document]:
         if not title.strip():
             continue
         digest = hashlib.sha1(f"{title}{date_str}".encode("utf-8")).hexdigest()[:8]
+        doc_id = f"yf:{ticker}:news:{digest}"
+        if doc_id in seen_ids:
+            continue
+        seen_ids.add(doc_id)
         docs.append(
             Document(
-                doc_id=f"yf:{ticker}:news:{digest}",
+                doc_id=doc_id,
                 type="news",
                 date=date_str,
                 company_code=ticker,
