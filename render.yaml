@@ -11,6 +11,8 @@
         value: 3.13.5
       - key: SNAPSHOT_ONLY
         value: "1"
+      - key: FROZEN_TODAY
+        value: "2026-12-09"
       - key: PRIMARY_BASE_URL
         value: https://api.groq.com/openai/v1
       - key: PRIMARY_MODEL

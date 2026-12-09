@@ -58,7 +58,7 @@ def prepare_claims(
             age_days = 0
         else:
             try:
-                age_days = max(0, (date.today() - date.fromisoformat(doc_date[:10])).days)
+                age_days = max(0, (_today() - date.fromisoformat(doc_date[:10])).days)
             except ValueError:
                 age_days = 0
 
@@ -273,3 +273,9 @@ def analyze_debate(ticker: str) -> dict[str, Any]:
         "judge": judge,
         "waterfall": waterfall,
     }
+
+
+def _today():
+    import os
+    v = os.environ.get("FROZEN_TODAY")
+    return date.fromisoformat(v) if v else date.today()

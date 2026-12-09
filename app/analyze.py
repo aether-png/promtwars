@@ -123,7 +123,7 @@ def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str,
                              ("no corroboration, " if not cl["corroborated_by_other_docs"] else "") +
                              ("no price reaction. " if not cl["price_reaction_last_3_sessions"] else "price moved but source still unverified. ") +
                              "Forecast unchanged."})
-        elif r.trust_tier == "high" and _macro_direction(it.text) != 0:
+        elif (r.trust_tier == "high" or it.type == "news") and _macro_direction(it.text) != 0:
             macro.append(_macro_shift(ticker, it))
         else:
             clean_extra.append(it)
