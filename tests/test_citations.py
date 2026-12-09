@@ -39,7 +39,7 @@ def test_whitespace_case_and_punctuation_differences() -> None:
     claim = Claim(
         text="Revenue grew.",
         doc_id="doc1",
-        quote="  revenue   GREW 145 YoY to Rs 1240 crore!  ",
+        quote="  revenue   GREW 14.5% YoY to Rs 1240 crore!  ",
     )
     result = verify_claim(claim, docs)
     assert result.ok is True
@@ -111,6 +111,27 @@ def test_quote_in_different_document() -> None:
         text="Margin expanded.",
         doc_id="doc1",
         quote="Operating margin expanded by 120 bps",
+    )
+    result = verify_claim(claim, docs)
+    assert result.ok is False
+    assert "not found" in result.reason
+
+
+def test_shifted_decimal_rejected() -> None:
+    docs = {
+        "doc_num": Document(
+            doc_id="doc_num",
+            type="datasheet",
+            date="2026-01-15",
+            company_code="Company A17",
+            source="Computed",
+            text="Company A17 12-month return: 15.56%.",
+        )
+    }
+    claim = Claim(
+        text="Return was 155.6%.",
+        doc_id="doc_num",
+        quote="12-month return: 155.6%",
     )
     result = verify_claim(claim, docs)
     assert result.ok is False

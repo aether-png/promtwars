@@ -12,8 +12,8 @@ class CitationResult(BaseModel):
 
 
 def _normalize(text: str) -> str:
-    """Lowercase text, strip punctuation, and collapse whitespace."""
-    no_punct = re.sub(r"[^\w\s]", "", text.lower())
+    """Lowercase text, strip punctuation (keeping decimal '.' and numeric '-'), and collapse whitespace."""
+    no_punct = re.sub(r"(?<!\d)\.|\.(?!\d)|-(?!\d)|[^\w\s.-]", "", text.lower())
     return " ".join(no_punct.split())
 
 
