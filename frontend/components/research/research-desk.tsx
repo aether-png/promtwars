@@ -48,7 +48,7 @@ function ResearchDeskContent() {
         )}
       </SiteHeader>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 pb-6 sm:px-6 lg:px-8">
         {tickers.isLoading && <LoadingState label="Loading the ticker universe…" isSlow={tickersAreSlow} />}
         {tickers.error && !tickers.isLoading && (
           <ErrorState error={tickers.error} onRetry={() => void tickers.mutate()} />
@@ -57,17 +57,17 @@ function ResearchDeskContent() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {activeTicker && (
             <>
-              <div className="lg:col-span-8">
+              <div className="min-w-0 lg:col-span-12">
                 <ThesisPanel ticker={activeTicker} />
               </div>
-              <div className="lg:col-span-4">
+              <div className="min-w-0 lg:col-span-12">
                 <ExplainerPanel ticker={activeTicker} />
               </div>
-              <div className="lg:col-span-7">
-                <FeedSubmissionPanel ticker={activeTicker} />
+              <div className="min-w-0 lg:col-span-7">
+                <FeedSubmissionPanel key={activeTicker} ticker={activeTicker} />
               </div>
-              <div className="lg:col-span-5">
-                <ShockSuitePanel ticker={activeTicker} />
+              <div className="min-w-0 lg:col-span-5">
+                <ShockSuitePanel key={activeTicker} ticker={activeTicker} />
               </div>
             </>
           )}

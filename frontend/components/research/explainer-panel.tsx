@@ -18,7 +18,7 @@ export function ExplainerPanel({ ticker }: { ticker: string }) {
     <ResearchSection
       id="explainer"
       title="Plain-language explainer"
-      description="The same estimate, summarized for a reader who has not seen the charts."
+      description="This explains the baseline forecast, before any claim test."
     >
       {isLoading && <LoadingState label={`Loading explainer for ${ticker}…`} isSlow={isSlow} />}
       {error && !isLoading && <ErrorState error={error} onRetry={() => void mutate()} />}

@@ -42,6 +42,7 @@ export interface DebatePoint {
 }
 
 export interface JudgeVerdict {
+  claim_ids?: number[]
   adjustment_pts?: number
   reason?: string
 }
@@ -63,6 +64,7 @@ export interface Waterfall {
 }
 
 export interface AnalyzeResponse {
+  scenario?: { before: number }
   ticker?: string
   stats?: MarketStats
   sector?: string

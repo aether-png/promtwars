@@ -40,20 +40,25 @@ def _load_dotenv(path: Path = Path(".env")) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
-def _load_providers(model_override: str | None = None) -> list[ProviderConfig]:
-    """Load primary and fallback provider configs from environment variables."""
+def _load_providers(
+    model_override: str | None = None, tier: str = "default"
+) -> list[ProviderConfig]:
+    """Load provider configs from environment variables for the requested tier."""
     _load_dotenv()
-    specs = [
-        ("primary", "PRIMARY_BASE_URL", "PRIMARY_API_KEY", "PRIMARY_MODEL"),
-        ("fallback", "FALLBACK_BASE_URL", "FALLBACK_API_KEY", "FALLBACK_MODEL"),
-    ]
+    if tier == "live":
+        specs = [("live", "LIVE_BASE_URL", "LIVE_API_KEY", "LIVE_MODEL")]
+    else:
+        specs = [
+            ("primary", "PRIMARY_BASE_URL", "PRIMARY_API_KEY", "PRIMARY_MODEL"),
+            ("fallback", "FALLBACK_BASE_URL", "FALLBACK_API_KEY", "FALLBACK_MODEL"),
+        ]
     providers: list[ProviderConfig] = []
     for name, url_var, key_var, model_var in specs:
         api_key = os.getenv(key_var, "").strip()
         base_url = os.getenv(url_var, "").strip()
         model = (
             model_override.strip()
-            if name == "primary" and model_override
+            if name in {"primary", "live"} and model_override
             else os.getenv(model_var, "").strip()
         )
         if not api_key or not base_url or not model:
@@ -156,10 +161,13 @@ def _post_chat_completion(
 
 
 def call_llm_json(
-    prompt: str, schema_model: type[T], model: str | None = None
+    prompt: str,
+    schema_model: type[T],
+    model: str | None = None,
+    tier: str = "default",
 ) -> T:
     """Call an LLM provider, validate JSON with Pydantic, retry once on invalid JSON, and fallback."""
-    providers = _load_providers(model_override=model)
+    providers = _load_providers(model_override=model, tier=tier)
     if not providers:
         raise RuntimeError("No LLM provider configured with API key, base URL, and model.")
 

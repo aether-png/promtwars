@@ -1,4 +1,4 @@
-import { LoaderCircle, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ApiError, NETWORK_ERROR_MESSAGE } from '@/lib/api'
 
@@ -10,7 +10,6 @@ interface LoadingStateProps {
 export function LoadingState({ label, isSlow }: LoadingStateProps) {
   return (
     <div role="status" className="flex items-start gap-3 py-4 text-sm text-muted-foreground">
-      <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
       <div className="space-y-1">
         <p>{label}</p>
         {isSlow && <p>Waking up the server; this can take up to a minute.</p>}

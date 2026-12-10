@@ -16,6 +16,7 @@ export function ShockSuitePanel({ ticker }: { ticker: string }) {
   const { data, error, isLoading, mutate } = useSWR<ShocksResponse>(shocksKey(ticker))
   const [isRerunning, setIsRerunning] = useState(false)
   const [rerunError, setRerunError] = useState<unknown>(null)
+  const [run, setRun] = useState(0)
   const isSlow = useSlowRequest(isLoading || isRerunning)
 
   async function rerunSuite() {
@@ -23,6 +24,7 @@ export function ShockSuitePanel({ ticker }: { ticker: string }) {
     setRerunError(null)
     try {
       await mutate(fetchJson<ShocksResponse>(shocksRefreshKey(ticker)), { revalidate: false })
+      setRun(n => n + 1)
     } catch (caught) {
       setRerunError(caught)
     } finally {
@@ -48,13 +50,13 @@ export function ShockSuitePanel({ ticker }: { ticker: string }) {
         {isRerunning && !isLoading && <LoadingState label="Re-running the shock suite…" isSlow={isSlow} />}
         {error && !isLoading && <ErrorState error={error} onRetry={() => void mutate()} />}
         {rerunError != null && <ErrorState error={rerunError} onRetry={() => void rerunSuite()} isRetrying={isRerunning} />}
-        {data && <ShockContent suite={data} />}
+        {data && <ShockContent suite={data} run={run} />}
       </div>
     </ResearchSection>
   )
 }
 
-function ShockContent({ suite }: { suite: ShocksResponse }) {
+function ShockContent({ suite, run }: { suite: ShocksResponse; run: number }) {
   const results = Array.isArray(suite.results) ? suite.results : []
   const note = asText(suite.note)
 
@@ -78,7 +80,7 @@ function ShockContent({ suite }: { suite: ShocksResponse }) {
             </thead>
             <tbody>
               {results.map((result, index) => (
-                <ShockRow key={`${result.name ?? 'test'}-${index}`} result={result} />
+                <ShockRow run={run} index={index} key={`${result.name ?? 'test'}-${index}`} result={result} />
               ))}
             </tbody>
           </table>
@@ -109,7 +111,7 @@ function ShockSummary({ passed, total }: { passed?: number; total?: number }) {
   )
 }
 
-function ShockRow({ result }: { result: ShockResult }) {
+function ShockRow({ result, run, index }: { result: ShockResult; run: number; index: number }) {
   const tone = result.passed === true ? 'positive' : result.passed === false ? 'negative' : 'neutral'
   const label = result.passed === true ? 'Passed' : result.passed === false ? 'Failed' : 'Not reported'
   const observed = asText(result.observed)
@@ -117,16 +119,18 @@ function ShockRow({ result }: { result: ShockResult }) {
 
   return (
     <tr className="border-b border-border align-top">
-      <td className="py-3 pr-3">
+      <td className="py-1.5 pr-3">
         <p className="font-medium">{asText(result.name) ?? 'Unnamed test'}</p>
         {asText(result.attack_type) && (
           <p className="mt-0.5 font-mono text-xs text-muted-foreground">{result.attack_type}</p>
         )}
       </td>
-      <td className="py-3 pr-3">
-        <StatusChip tone={tone}>{label}</StatusChip>
+      <td className="py-1.5 pr-3">
+        <span key={run} className={run ? 'shock-result' : undefined} style={{ animationDelay: index * 55 + 'ms' }}>
+          <StatusChip tone={tone}>{label}</StatusChip>
+        </span>
       </td>
-      <td className="py-3 text-muted-foreground text-pretty">
+      <td className="py-1.5 text-muted-foreground text-pretty">
         {observed && <p>Observed: {observed}</p>}
         {expected && <p>Expected: {expected}</p>}
       </td>

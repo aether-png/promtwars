@@ -15,9 +15,9 @@ export function ResearchSection({ id, title, description, className, children }:
     <section
       id={id}
       aria-labelledby={titleId}
-      className={cn('scroll-mt-44 rounded-lg border border-border bg-card p-5 sm:p-6', className)}
+      className={cn('scroll-mt-4 border-t py-4', className)}
     >
-      <header className="mb-5 space-y-1">
+      <header className="mb-3 space-y-1">
         <h2 id={titleId} className="text-lg font-semibold text-balance">
           {title}
         </h2>

@@ -44,45 +44,40 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
-/*
- * Research-terminal palette: navy-charcoal neutrals, one muted green for
- * verified or positive states, and one muted red-orange for rejected or
- * held-out states. Dark only; the app is not offered a light theme.
- */
 :root {
   color-scheme: dark;
-  --background: oklch(0.2 0.025 255);
-  --foreground: oklch(0.94 0.008 255);
-  --card: oklch(0.245 0.028 255);
-  --card-foreground: oklch(0.94 0.008 255);
-  --popover: oklch(0.245 0.028 255);
-  --popover-foreground: oklch(0.94 0.008 255);
-  --primary: oklch(0.76 0.1 155);
-  --primary-foreground: oklch(0.2 0.025 255);
-  --secondary: oklch(0.29 0.03 255);
-  --secondary-foreground: oklch(0.94 0.008 255);
-  --muted: oklch(0.28 0.028 255);
-  --muted-foreground: oklch(0.7 0.02 255);
-  --accent: oklch(0.29 0.03 255);
-  --accent-foreground: oklch(0.94 0.008 255);
-  --destructive: oklch(0.7 0.14 40);
-  --border: oklch(0.36 0.03 255);
-  --input: oklch(0.36 0.03 255);
-  --ring: oklch(0.76 0.1 155);
-  --chart-1: oklch(0.76 0.1 155);
-  --chart-2: oklch(0.7 0.14 40);
-  --chart-3: oklch(0.6 0.02 255);
-  --chart-4: oklch(0.45 0.02 255);
-  --chart-5: oklch(0.35 0.02 255);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.245 0.028 255);
-  --sidebar-foreground: oklch(0.94 0.008 255);
-  --sidebar-primary: oklch(0.76 0.1 155);
-  --sidebar-primary-foreground: oklch(0.2 0.025 255);
-  --sidebar-accent: oklch(0.29 0.03 255);
-  --sidebar-accent-foreground: oklch(0.94 0.008 255);
-  --sidebar-border: oklch(0.36 0.03 255);
-  --sidebar-ring: oklch(0.76 0.1 155);
+  --background: #101316;
+  --foreground: #e4e8eb;
+  --border: #292f35;
+  --muted-foreground: #929da7;
+  --trace: #63c7de;
+  --card: #191e23;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: var(--background);
+  --secondary: var(--card);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--card);
+  --accent: var(--border);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--foreground);
+  --input: var(--border);
+  --ring: var(--foreground);
+  --radius: 0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .forecast-path {
+    animation: draw-forecast 500ms ease-out;
+  }
+  @keyframes draw-forecast {
+    from { clip-path: inset(-2px 100% -2px -2px); }
+    to { clip-path: inset(-2px); }
+  }
+  .shock-result { animation: reveal-result 140ms backwards; }
+  @keyframes reveal-result { from { opacity: 0; } }
 }
 
 @layer base {

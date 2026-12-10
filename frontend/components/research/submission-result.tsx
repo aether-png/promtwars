@@ -1,5 +1,4 @@
-﻿import { AnimatedPercent } from './animated-percent'
-import { RawDataDisclosure } from './raw-data-disclosure'
+﻿import { RawDataDisclosure } from './raw-data-disclosure'
 import {
   extractDocId,
   extractHeldOut,
@@ -20,8 +19,8 @@ export function SubmissionResult({ event }: { event: SubmissionEvent }) {
 
   const fields = summarizeResponseFields(event.body)
   const transition = event.transition
-  const heldOut = extractHeldOut(event.body)
   const docId = extractDocId(event.body)
+  const heldOut = extractHeldOut(event.body).filter(item => !docId || item.docId === docId)
   const wasAccepted = heldOut.length === 0
 
   return (
@@ -62,11 +61,11 @@ export function SubmissionResult({ event }: { event: SubmissionEvent }) {
 
       {wasAccepted && transition && (
         <div>
-          <p className="text-xs uppercase tracking-wider text-muted-foreground">Probability, before → after</p>
+          <p className="text-xs text-muted-foreground">Probability, before → after</p>
           <p className="mt-1 font-mono text-3xl tabular-nums">
             <span className="text-muted-foreground">{formatFraction(transition.before)}</span>{' '}
             <span aria-hidden="true">→</span>{' '}
-            <AnimatedPercent value={transition.after} from={transition.before} />
+            {formatFraction(transition.after)}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {transition.deltaPts === 0

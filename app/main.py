@@ -1,14 +1,16 @@
 ﻿"""FastAPI app. Heavy modules are imported lazily so /health stays light."""
 from __future__ import annotations
 
+import asyncio
+import json
 import threading
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -82,19 +84,49 @@ def analyze_ticker(ticker: str):
 
 
 @app.post("/api/analyze")
-def analyze_with_item(body: ItemIn):
+def analyze_with_item(body: ItemIn, request: Request):
     t = _check(body.ticker)
     try:
         from app.analyze import analyze_with_diff, make_item
         item = make_item(t, body.text, body.source_type, body.date) if body.date else make_item(t, body.text, body.source_type)
-        with _LOCK:
-            res = analyze_with_diff(t, [item])
-        return jsonable_encoder({"item": {"doc_id": item.doc_id, "source_type": body.source_type},
-                                 **res, "disclaimer": DISCLAIMER})
+
+        def run(progress=None):
+            with _LOCK:
+                res = analyze_with_diff(t, [item], progress=progress)
+            return jsonable_encoder({"item": {"doc_id": item.doc_id, "source_type": body.source_type},
+                                     **res, "disclaimer": DISCLAIMER})
+
+        if request.headers.get("accept") == "application/x-ndjson":
+            return StreamingResponse(_progress_stream(run), media_type="application/x-ndjson",
+                                     headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+        return run()
     except HTTPException:
         raise
     except Exception as e:
         raise _fail(e)
+
+
+async def _progress_stream(run):
+    """Keep the model lock on the worker, independent of client read speed."""
+    loop = asyncio.get_running_loop()
+    events = asyncio.Queue()
+
+    def publish(stage):
+        loop.call_soon_threadsafe(events.put_nowait, {"stage": stage})
+
+    def worker():
+        try:
+            event = {"result": run(publish)}
+        except Exception as exc:
+            event = {"error": _fail(exc).detail}
+        loop.call_soon_threadsafe(events.put_nowait, event)
+
+    loop.run_in_executor(None, worker)
+    while True:
+        event = await events.get()
+        yield json.dumps(event) + "\n"
+        if "stage" not in event:
+            break
 
 
 @app.get("/api/portfolio")

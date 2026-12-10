@@ -90,7 +90,7 @@ def _rej(item: Any) -> dict[str, Any]:
     return {"claim": str(item), "reason": "rejected"}
 
 
-def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str, Any]:
+def analyze(ticker: str, extra_items: list[Document] | None = None, *, progress=None) -> dict[str, Any]:
     extra_items = extra_items or []
     stats, sheet = build_datasheet(ticker)
     base_docs = [sheet] + get_documents(ticker)
@@ -101,6 +101,8 @@ def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str,
     clean_extra: list[Document] = []
     verdicts: list[dict[str, Any]] = []
 
+    if progress:
+        progress("Scanning")
     for d in base_docs:
         r = scan_document(d)
         verdicts.append({"doc_id": d.doc_id, "type": d.type, "tier": r.trust_tier, "action": r.action, "reasons": r.reasons})
@@ -128,6 +130,8 @@ def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str,
         else:
             clean_extra.append(it)
 
+    if progress:
+        progress("Extracting")
     use_docs = clean_extra + [d for d in kept if d.type != "datasheet"]
     claims, rejected = [], []
     for d in [sheet] + use_docs:
@@ -139,10 +143,16 @@ def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str,
 
     key = (ticker, tuple(sorted(d.doc_id for d in use_docs)))
     if key not in _DEBATE_CACHE:
+        if progress:
+            progress("Debating")
         bull, bear, risk = run_debate(prepared)
+        if progress:
+            progress("Judging")
         judge = run_judge(bull, bear, risk, prepared)
         wf = build_waterfall(ticker, stats, closes, bench, judge, prepared)
         _DEBATE_CACHE[key] = {"bull": bull, "bear": bear, "risk": risk, "judge": judge, "wf": wf}
+    elif progress:
+        progress("Cached verdict")
     c = _DEBATE_CACHE[key]
     wf: ForecastWaterfall = c["wf"]
 
@@ -177,7 +187,7 @@ def diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
             "held_out_count": len(after["held_out"])}
 
 
-def analyze_with_diff(ticker: str, extra_items: list[Document]) -> dict[str, Any]:
+def analyze_with_diff(ticker: str, extra_items: list[Document], *, progress=None) -> dict[str, Any]:
     before = analyze(ticker, [])
-    after = analyze(ticker, extra_items)
+    after = analyze(ticker, extra_items, progress=progress)
     return {"before": before, "after": after, "diff": diff(before, after)}

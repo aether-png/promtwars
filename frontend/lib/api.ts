@@ -48,7 +48,26 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-export async function requestApi(path: string, init?: RequestInit): Promise<{ status: number; body: unknown }> {
+async function readProgress(response: Response, progress: (stage: string) => void): Promise<unknown> {
+  if (!response.body) throw new Error('No analysis response.')
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) throw new Error('Analysis ended before the result arrived.')
+    buffer += value
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      const event = JSON.parse(line)
+      if (event.error) throw new Error(event.error)
+      if (event.result) return event.result
+      if (typeof event.stage === 'string') progress(event.stage)
+    }
+  }
+}
+
+export async function requestApi(path: string, init?: RequestInit, progress?: (stage: string) => void): Promise<{ status: number; body: unknown }> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
 
@@ -67,7 +86,9 @@ export async function requestApi(path: string, init?: RequestInit): Promise<{ st
       throw new ApiError(NETWORK_ERROR_MESSAGE, 'network')
     }
 
-    const body = await readBody(response)
+    const body = progress && response.ok && response.headers.get('content-type')?.includes('application/x-ndjson')
+      ? await readProgress(response, progress)
+      : await readBody(response)
 
     if (!response.ok) {
       const detail = describeErrorBody(body)
@@ -92,12 +113,12 @@ export async function fetchJson<T>(path: string): Promise<T> {
   return body as T
 }
 
-export function postAnalyze(payload: { ticker: string; text: string; source_type: SourceType }) {
+export function postAnalyze(payload: { ticker: string; text: string; source_type: SourceType }, progress: (stage: string) => void) {
   return requestApi('/api/analyze', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
     body: JSON.stringify(payload),
-  })
+  }, progress)
 }
 
 export const tickersKey = '/api/tickers'

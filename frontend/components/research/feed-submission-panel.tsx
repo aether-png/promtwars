@@ -3,10 +3,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import { Button } from '@/components/ui/button'
-import { analyzeKey, explainKey, postAnalyze, type SourceType } from '@/lib/api'
+import { analyzeKey, postAnalyze, type SourceType } from '@/lib/api'
 import { describeError, findProbabilityTransition, previewText, type SubmissionEvent } from '@/lib/analysis'
 import { companyLabelFor, FEED_EXAMPLES, type FeedExample } from '@/lib/feed-examples'
-import { codePointLength, formatLocalTime } from '@/lib/format'
+import { codePointLength, formatLocalTime, isRecord } from '@/lib/format'
 import { ResearchSection } from './research-section'
 import { SubmissionHistory, SubmissionResult } from './submission-result'
 
@@ -25,11 +25,13 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
   const [sourceType, setSourceType] = useState<SourceType>('news')
+  const [stages, setStages] = useState<string[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [events, setEvents] = useState<SubmissionEvent[]>([])
   const [exampleNotice, setExampleNotice] = useState<string | null>(null)
 
   useEffect(() => {
+    setStages([])
     setText('')
     setExampleNotice(null)
   }, [ticker])
@@ -56,6 +58,7 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
     event.preventDefault()
     if (!canSubmit) return
 
+    setStages([])
     setIsSubmitting(true)
     const base = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -66,12 +69,17 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
     }
 
     try {
-      const { body } = await postAnalyze({ ticker, text: trimmedText, source_type: sourceType })
+      const { body } = await postAnalyze({ ticker, text: trimmedText, source_type: sourceType },
+        stage => setStages(previous => [...previous, stage]))
+      setStages(previous => [...previous, 'Done'])
       const transition = findProbabilityTransition(body)
-      const refreshResults = await Promise.allSettled([mutate(analyzeKey(ticker)), mutate(explainKey(ticker))])
-      const refreshWarnings = refreshResults.flatMap((result, index) =>
+      const after = isRecord(body) && isRecord(body.after) ? body.after : null
+      const refreshResults = await Promise.allSettled([
+        after?.waterfall && transition ? mutate(analyzeKey(ticker), { ...after, scenario: { before: transition.before } }, { revalidate: false }) : mutate(analyzeKey(ticker)),
+      ])
+      const refreshWarnings = refreshResults.flatMap((result) =>
         result.status === 'rejected'
-          ? [`${index === 0 ? 'Analysis' : 'Explainer'} refresh failed: ${describeError(result.reason)}`]
+          ? [`Analysis refresh failed: ${describeError(result.reason)}`]
           : [],
       )
       setEvents((previous) =>
@@ -169,7 +177,15 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
           </div>
         </form>
 
-        {latestEvent && (
+        <div role="status" className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+          {isSubmitting && !stages.length && 'Waiting for analysis…'}
+          {stages.map((stage, i) => (
+            <span key={stage} className="last:text-foreground">
+              {i < stages.length - 1 || stage === 'Done' ? '✓ ' : isSubmitting ? '› ' : '× '}{stage}
+            </span>
+          ))}
+        </div>
+        {!isSubmitting && latestEvent && (
           <div className="space-y-6">
             <SubmissionResult event={latestEvent} />
             <SubmissionHistory events={events} />
