@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, Literal
 
@@ -126,6 +127,18 @@ def run_side(
     return cleaned
 
 
+def run_debate(prepared: list[dict[str, Any]]):
+    """Run Bull, Bear, and Risk concurrently (independent of each other; Judge still runs after)."""
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        bull_future = pool.submit(run_side, "Bull", prepared)
+        bear_future = pool.submit(run_side, "Bear", prepared)
+        risk_future = pool.submit(run_side, "Risk", prepared)
+        bull = bull_future.result()
+        bear = bear_future.result()
+        risk = risk_future.result()
+    return bull, bear, risk
+
+
 def run_judge(
     bull: list[Argument],
     bear: list[Argument],
@@ -250,9 +263,7 @@ def analyze_debate(ticker: str) -> dict[str, Any]:
         all_claims.extend(extract_claims(doc))
 
     prepared = prepare_claims(all_claims, docs_by_id)
-    bull = run_side("Bull", prepared)
-    bear = run_side("Bear", prepared)
-    risk = run_side("Risk", prepared)
+    bull, bear, risk = run_debate(prepared)
     judge = run_judge(bull, bear, risk, prepared)
 
     stock_prices = get_prices(ticker)

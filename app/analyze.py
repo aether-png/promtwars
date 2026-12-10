@@ -7,7 +7,7 @@ from typing import Any
 
 from app.adapter import BENCHMARK, get_documents, get_prices, get_sector
 from app.datasheet import build_datasheet
-from app.debate import build_waterfall, prepare_claims, run_judge, run_side
+from app.debate import build_waterfall, prepare_claims, run_judge, run_side, run_debate
 from app.extract import extract_with_rejections
 from app.sanitize import scan_document
 from app.schemas import Document, ForecastWaterfall, WaterfallStep
@@ -139,9 +139,7 @@ def analyze(ticker: str, extra_items: list[Document] | None = None) -> dict[str,
 
     key = (ticker, tuple(sorted(d.doc_id for d in use_docs)))
     if key not in _DEBATE_CACHE:
-        bull = run_side("Bull", prepared)
-        bear = run_side("Bear", prepared)
-        risk = run_side("Risk", prepared)
+        bull, bear, risk = run_debate(prepared)
         judge = run_judge(bull, bear, risk, prepared)
         wf = build_waterfall(ticker, stats, closes, bench, judge, prepared)
         _DEBATE_CACHE[key] = {"bull": bull, "bear": bear, "risk": risk, "judge": judge, "wf": wf}
