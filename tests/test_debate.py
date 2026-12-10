@@ -177,7 +177,7 @@ def test_age_days_and_stale_prompt_annotation(monkeypatch: pytest.MonkeyPatch) -
     run_side("Risk", prepared)
 
     assert len(captured_prompts) == 1
-    assert "age 120 days" in captured_prompts[0]
+    assert "STALE, 120d" in captured_prompts[0]
     assert "STALE" in captured_prompts[0]
 
 

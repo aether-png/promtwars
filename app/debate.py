@@ -1,4 +1,5 @@
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, Literal
@@ -78,15 +79,16 @@ def prepare_claims(
 
 
 def _claims_for_prompt(prepared: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return prompt-ready claim dicts annotated with age and STALE when age_days > 90."""
+    """Return compact prompt-ready claim dicts: index, quote, and age only (trims token usage)."""
     annotated: list[dict[str, Any]] = []
     for item in prepared:
         age = int(item.get("age_days", 0))
-        age_tag = f"age {age} days, STALE" if age > STALE_AGE_DAYS else f"age {age} days"
+        age_tag = f"STALE, {age}d" if age > STALE_AGE_DAYS else f"{age}d"
         annotated.append(
             {
-                **item,
-                "text": f"{item['text']} [{age_tag}]",
+                "i": item["i"],
+                "quote": item["quote"],
+                "age": age_tag,
             }
         )
     return annotated
@@ -128,10 +130,12 @@ def run_side(
 
 
 def run_debate(prepared: list[dict[str, Any]]):
-    """Run Bull, Bear, and Risk concurrently (independent of each other; Judge still runs after)."""
+    """Run Bull, Bear, and Risk concurrently with a slight stagger to smooth token-rate bursts."""
     with ThreadPoolExecutor(max_workers=3) as pool:
         bull_future = pool.submit(run_side, "Bull", prepared)
+        time.sleep(1.5)
         bear_future = pool.submit(run_side, "Bear", prepared)
+        time.sleep(1.5)
         risk_future = pool.submit(run_side, "Risk", prepared)
         bull = bull_future.result()
         bear = bear_future.result()
