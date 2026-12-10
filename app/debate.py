@@ -263,8 +263,14 @@ def analyze_debate(ticker: str) -> dict[str, Any]:
 
     kept_docs = [doc for doc in docs if scan_document(doc).action == "keep"]
     all_claims: list[Claim] = []
-    for doc in kept_docs:
-        all_claims.extend(extract_claims(doc))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = []
+        for idx, doc in enumerate(kept_docs):
+            if idx > 0:
+                time.sleep(0.5)
+            futures.append(pool.submit(extract_claims, doc))
+        for future in futures:
+            all_claims.extend(future.result())
 
     prepared = prepare_claims(all_claims, docs_by_id)
     bull, bear, risk = run_debate(prepared)

@@ -1,6 +1,6 @@
 'use client'
 
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import { Button } from '@/components/ui/button'
 import { analyzeKey, explainKey, postAnalyze, type SourceType } from '@/lib/api'
@@ -28,6 +28,11 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [events, setEvents] = useState<SubmissionEvent[]>([])
   const [exampleNotice, setExampleNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    setText('')
+    setExampleNotice(null)
+  }, [ticker])
 
   const trimmedText = text.trim()
   const length = codePointLength(trimmedText)
