@@ -5,7 +5,7 @@ import { useSWRConfig } from 'swr'
 import { Button } from '@/components/ui/button'
 import { analyzeKey, explainKey, postAnalyze, type SourceType } from '@/lib/api'
 import { describeError, findProbabilityTransition, previewText, type SubmissionEvent } from '@/lib/analysis'
-import { FEED_EXAMPLES, type FeedExample } from '@/lib/feed-examples'
+import { companyLabelFor, FEED_EXAMPLES, type FeedExample } from '@/lib/feed-examples'
 import { codePointLength, formatLocalTime } from '@/lib/format'
 import { ResearchSection } from './research-section'
 import { SubmissionHistory, SubmissionResult } from './submission-result'
@@ -41,7 +41,7 @@ export function FeedSubmissionPanel({ ticker }: { ticker: string }) {
   const latestEvent = events[0]
 
   function applyExample(example: FeedExample) {
-    setText(example.text)
+    setText(example.buildText(companyLabelFor(ticker)))
     setSourceType(example.sourceType)
     setExampleNotice(`Filled the form with “${example.label}”. Review it, then submit.`)
     textareaRef.current?.focus()
